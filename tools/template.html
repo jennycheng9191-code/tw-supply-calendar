@@ -47,7 +47,7 @@ th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);whit
 <section class="card"><h2>全年一覽</h2><div class="sub" id="ysub"></div><div class="scroll" id="year" tabindex="0"></div></section>
 <details class="card"><summary>算法與注意事項</summary><ul>
 <li>淨供給＝當期發行 − 當期到期。<span class="pos">綠色正數</span>代表市場要多接，利空債券；<span class="neg">紅色負數</span>代表還本比發行多，利多債券。</li>
-<li>標售前用預定金額，標售後改成實際發行金額。</li>
+<li>標售前用預定金額，標售後改成實際發行金額。國庫券結果來自央行的表，約每月更新一次，可能晚約一個月。</li>
 <li>定期存單只算 364 天期與 2 年期標售。央行每天申購的短天期存單（一年以內）不在內，所以不等於央行收放資金的總額。</li>
 <li>存單到期日自行推算：364 天期＝發行日加 364 天，2 年期＝發行日加 2 年。週末到期的算在下週一；遇國定假日實際付款日可能再晚幾天。</li>
 <li>只算本金，不含利息。公司債與金融債不在內。</li>
@@ -74,7 +74,7 @@ let cur=Math.max(0,Math.min(MON.length-1,MON.indexOf(today.slice(0,7))<0?0:MON.i
 const known=(m,k)=>m<=(k===2?D.end.ncd:D.end.gov),iss=(k,f)=>sum(D.sales.filter(s=>s.k===k&&f(s.iss)).map(s=>s.amt)),due=(k,f)=>sum(D.dues.filter(u=>u[1]===k&&f(u[0])).map(u=>u[3]));
 const name=s=>`${s.t}${s.k===2?'期存單':s.k===1?'國庫券':'期'}${s.re?'增額':''}`,ST=['季度預定','已公告','已標售'];
 for(const[i,l]of[['lg',1],['lg2',0]])$(i).append(...KIND.map((n,k)=>el('span',{},el('i',{class:'sw',style:`background:${C(k)}`}),n)),...(l?[el('span',{},'實底＝標售日，虛線框＝到期')]:[]));
-function info(s){return[[`${s.auc}（${dow(s.auc)}）標售`],[name(s),s.id],['金額',money(s.amt)+' 億'],['發行日',s.guess?'未公布':s.iss],['狀態',ST[s.done]],...(s.res?[['結果',s.res]]:[]),...(s.last&&!s.res?[['上次同天期',s.last]]:[])]}
+function info(s){return[[`${s.auc}（${dow(s.auc)}）標售`],[name(s),s.id],['金額',money(s.amt)+' 億'],['發行日',s.guess?'未公布':s.iss],['狀態',s.done<2&&s.auc<today?'已標售，結果待公布':ST[s.done]],...(s.res?[['結果',s.res]]:[]),...(s.last&&!s.res?[['上次同天期',s.last]]:[])]}
 const hov=(n,rows)=>{n.tabIndex=0;for(const e of['pointermove','focus'])n.addEventListener(e,v=>tip(v,rows));for(const e of['pointerleave','blur'])n.addEventListener(e,hide);return n};
 function month(){const m=MON[cur],f=d=>d.slice(0,7)===m;$('mon').textContent=`${+m.slice(0,4)} 年 ${+m.slice(5)} 月`;$('prev').disabled=!cur;$('nextm').disabled=cur===MON.length-1;
   const R=[0,1,2].map(k=>[known(m,k),iss(k,f),due(k,f)]),all=R.every(r=>r[0]),T=(t,r)=>el('div',{},el('div',{class:'sub'},t),r[0]?el('b',{class:nc(r[1]-r[2])},snet(r[1]-r[2]),el('small',{},' 億')):el('b',{},'未公布'),el('div',{class:'sub'},r[0]?`發行 ${money(r[1])}，到期 ${money(r[2])}`:`到期 ${money(r[2])} 億`));
