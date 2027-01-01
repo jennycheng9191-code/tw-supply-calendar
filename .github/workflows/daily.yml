@@ -1,0 +1,72 @@
+name: 每日更新
+
+# 排在標售站（15:37、19:37）之後，才拿得到當天結果。避開整點：GitHub 整點排程延遲嚴重。兩次互相備援，重跑不會重複寫入。
+on:
+  schedule:
+    - cron: "52 8 * * *"     # 台北 16:52
+    - cron: "52 12 * * *"    # 台北 20:52
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 離線測試
+        run: python3 tools/test.py
+
+      - name: 安裝讀 PDF 的工具
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: 確認雲端讀 PDF 結果相同
+        if: github.event_name != 'schedule'
+        run: python3 tools/fetch.py --check-pdf
+
+      # 抓不到的沿用前值，網站照常發布，最後才標記失敗讓 GitHub 寄信。
+      - name: 抓資料
+        id: fetch
+        run: python3 tools/fetch.py
+        continue-on-error: true
+
+      - name: 重做網頁
+        run: python3 tools/build.py
+
+      - name: 提交異動
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data index.html
+          if git diff --staged --quiet; then echo "沒有異動"; exit 0; fi
+          git commit -m "資料更新 $(TZ=Asia/Taipei date +%F)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+
+      - name: 只打包網頁
+        run: mkdir _site && cp index.html _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: 發布
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: 回報抓取失敗
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          echo "有資料抓取失敗，網站沿用前值，看「抓資料」步驟"
+          exit 1
