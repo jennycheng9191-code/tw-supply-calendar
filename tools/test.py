@@ -8,6 +8,8 @@ p = F.parse_plan(rd('plan_116q1.txt')); g = [r for r in p if r['kind'] == '公�
 assert [(r['id'], r['tenor'], r['auction_date'], r['issue_date'], r['offer_twd100m']) for r in g][::6] == [('116乙1', '20', '2027-01-06', '2027-01-11', '100'), ('116甲6', '20', '2027-03-09', '2027-03-12', '250')]
 assert len(g) == len(b) == 7 and sum(float(r['offer_twd100m']) for r in g) == 1800 and sum(float(r['offer_twd100m']) for r in b) == 2050 and g[5]['issue_date'] == '2027-03-02'
 q = F.parse_plan(rd('plan_115q4.txt')); assert [(r['id'], r['tenor'], r['reopen']) for r in q] == [('115乙4', '2', '0'), ('115甲9', '10', '0'), ('115甲10', '30', '0'), ('115甲9', '10', '1'), ('財115-7', '364', '0')]
+assert F.parse_plan(rd('plan_116q1_poppler.txt')) == p and F.parse_plan(rd('plan_115q4_poppler.txt')) == q      # 雲端的 pdftotext 會把同一列拆成兩行
+assert [r['tenor'] for r in g] == ['20', '5', '2', '5', '10', '5', '20']
 try: F.parse_plan(rd('plan_116q1.txt').replace('300 億元', '', 1)); raise SystemExit('少一個金額應該要報錯')
 except ValueError: pass
 # 公告：一般、改日期、順延發行

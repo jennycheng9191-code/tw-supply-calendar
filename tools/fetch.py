@@ -44,13 +44,17 @@ def parse_plan(text):
         m = re.search(rf'(\d{{3}}) *年度第 *(\d) *季[^\n]*{word}(.*?)(?=資料來源|\Z)', t, re.S)
         if not m: raise ValueError(f'找不到{word}')
         y, q, s = int(m[1]), int(m[2]), m[3]
-        ids = ([a + b + c for a, b, c in re.findall(r'(\d{3}) *([甲乙]) *(\d+) *期', s)] if kind == '公債' else [f'財{a}-{b}' for a, b in re.findall(r'財 *(\d{3})-(\d+) *期', s)])
-        ten = re.findall(r'(\d+) *年期' if kind == '公債' else r'(\d+) *天期', s); a = re.findall(r'([\d,]+) *億元', s); n = len(ids)
-        D = [(int(x), int(z)) for x, z in re.findall(r'(\d+) *月 *(\d+) *日', s)]
-        ty = re.findall(r'新發行|增額發行', s) if kind == '公債' else ['新發行'] * n
-        if not len(ten) == len(a) == len(ty) == n or len(D) != 2 * n: raise ValueError(f'{word}個數對不上：期別{n} 年期{len(ten)} 金額{len(a)} 類型{len(ty)} 日期{len(D)}')
+        def find(rx, pick=None):              # 依左右位置排；pdftotext 版本不同，同一列可能被拆成上下兩行
+            r = [(x.start() - s.rfind('\n', 0, x.start()), x) for x in re.finditer(rx, s)]
+            return [x for part in ([r[:n], r[n:]] if pick else [r]) for _, x in sorted(part, key=lambda v: v[0])]
+        ids = [''.join(x.groups()) for x in find(r'(\d{3}) *([甲乙]) *(\d+) *期')] if kind == '公債' else [f'財{x[1]}-{x[2]}' for x in find(r'財 *(\d{3})-(\d+) *期')]
+        n = len(ids); ten = [x[1] for x in find(r'(\d+) *年期' if kind == '公債' else r'(\d+) *天期')]; a = [x[1] for x in find(r'([\d,]+) *億元')]
+        D = [(int(x[1]), int(x[2])) for x in find(r'(\d+) *月 *(\d+) *日', True)]; W = [x[1] for x in find(r'\(([一二三四五六日])\)', True)]
+        ty = [x[0] for x in find(r'新發行|增額發行')] if kind == '公債' else ['新發行'] * n
+        if not len(ten) == len(a) == len(ty) == n or len(D) != 2 * n or len(W) != 2 * n: raise ValueError(f'{word}個數對不上：期別{n} 年期{len(ten)} 金額{len(a)} 類型{len(ty)} 日期{len(D)} 星期{len(W)}')
         for i in range(n):
             (m1, d1), (m2, d2) = D[i], D[n + i]; sold, iss = day(y, m1, d1), day(y + (m2 < m1), m2, d2)
+            if ('一二三四五六日'[sold.weekday()], '一二三四五六日'[iss.weekday()]) != (W[i], W[n + i]): raise ValueError(f'{ids[i]} 日期和星期對不上：{sold}（{W[i]}）、{iss}（{W[n + i]}）')
             if not 0 <= (iss - sold).days <= 14 or (m1 - 1) // 3 + 1 != q: raise ValueError(f'{ids[i]} 日期不合理：標售 {sold} 發行 {iss}')
             out.append(dict(kind=kind, id=ids[i], tenor=ten[i], reopen=str(int(ty[i] == '增額發行')), auction_date=sold.isoformat(), issue_date=iss.isoformat(), offer_twd100m=amt(a[i]), plan_url='', notice_url=''))
     return out
