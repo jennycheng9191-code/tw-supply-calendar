@@ -2,3 +2,6 @@ source,data_date,rows,kept
 bond_ISSBD1_data,2026-12-31,203,203
 bond_ISSBD3_data,2026-12-31,445,445
 bond_ISSBD4_data,2026-12-31,1778,1053
+bond_ISSBD1_data,2027-01-01,203,203
+bond_ISSBD3_data,2027-01-01,445,445
+bond_ISSBD4_data,2027-01-01,1781,1056
